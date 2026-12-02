@@ -348,9 +348,9 @@ function wpfloorplans_show_box() {
 
 				case 'text':
 					echo '<tr>',
-					'<th style="width: 15%"><label for="', $field['id'], '">', $field['name'], '</label></th>',
+					'<th style="width: 15%"><label for="', esc_attr($field['id']), '">', esc_html($field['name']), '</label></th>',
 					'<td>';
-					echo '<input type="text" name="', $field['id'], '" id="', $field['id'], '" value="', $wpfloorplans_meta ? $wpfloorplans_meta : $field['std'], '" size="20" style="width: 50%; min-width: 150px;" />', '<br />', isset($field['desc']);
+					echo '<input type="text" name="', esc_attr($field['id']), '" id="', esc_attr($field['id']), '" value="', esc_attr($wpfloorplans_meta ? $wpfloorplans_meta : $field['std']), '" size="20" style="width: 50%; min-width: 150px;" />', '<br />', isset($field['desc']);
 					echo '</td>', '</tr>';
 				break;
 
@@ -392,10 +392,28 @@ function wpfloorplans_show_gallerybox() {
 // Save MetaBox Data
 add_action('save_post', 'wpfloorplans_save_data');
 
+// Returns the URL only when sanitizing leaves it unchanged, so values carrying
+// quotes, markup or a non-http(s) scheme are dropped rather than rewritten.
+function wpfloorplans_sanitize_url($url) {
+	$url = str_replace(' ', '%20', trim((string) $url));
+	if ('' === $url) {
+		return '';
+	}
+	$clean = esc_url_raw($url, array('http', 'https'));
+	return ($clean === $url) ? $clean : '';
+}
+
+function wpfloorplans_sanitize_field($field_id, $value) {
+	if (in_array($field_id, array('wpfloorplans_floorplan_brochure', 'wpfloorplans_floorplan_virtual_tour'), true)) {
+		return wpfloorplans_sanitize_url($value);
+	}
+	return sanitize_text_field($value);
+}
+
 function wpfloorplans_save_data($post_id) {
 	global $wpfloorplans_meta_box;
 
-	if (isset($_POST['wpfloorplans_meta_box_nonce']) && !wp_verify_nonce($_POST['wpfloorplans_meta_box_nonce'], basename(__FILE__))) {
+	if (!isset($_POST['wpfloorplans_meta_box_nonce']) || !wp_verify_nonce($_POST['wpfloorplans_meta_box_nonce'], basename(__FILE__))) {
 		return $post_id;
 	}
 
@@ -408,15 +426,15 @@ function wpfloorplans_save_data($post_id) {
 	foreach($wpfloorplans_meta_box['fields'] as $field) {
 		$wpfloorplan_old = get_post_meta($post_id, $field['id'], true);
 
-		if (!empty($_POST[$field['id']])) {
-			$wpfloorplan_new = $_POST[$field['id']];
+		if (isset($_POST[$field['id']]) && is_string($_POST[$field['id']])) {
+			$wpfloorplan_new = wpfloorplans_sanitize_field($field['id'], wp_unslash($_POST[$field['id']]));
 		} else {
 			$wpfloorplan_new = '';
 		}
 
-		if ($wpfloorplan_new && $wpfloorplan_new != $wpfloorplan_old) {
-			update_post_meta($post_id, $field['id'], $wpfloorplan_new);
-		} elseif ('' == $wpfloorplan_new && $wpfloorplan_old) {
+		if ('' !== $wpfloorplan_new && $wpfloorplan_new != $wpfloorplan_old) {
+			update_post_meta($post_id, $field['id'], wp_slash($wpfloorplan_new));
+		} elseif ('' === $wpfloorplan_new && $wpfloorplan_old) {
 			delete_post_meta($post_id, $field['id'], $wpfloorplan_old);
 		}
 	}
@@ -428,7 +446,7 @@ add_action('save_post', 'wpfloorplans_save_gallerydata');
 function wpfloorplans_save_gallerydata($post_id) {
 	global $wpfloorplans_gallery_boxes;
 
-	if (isset($_POST['wpfloorplans_gallery_boxes_nonce']) && !wp_verify_nonce($_POST['wpfloorplans_gallery_boxes_nonce'], basename(__FILE__))) {
+	if (!isset($_POST['wpfloorplans_gallery_boxes_nonce']) || !wp_verify_nonce($_POST['wpfloorplans_gallery_boxes_nonce'], basename(__FILE__))) {
 		return $post_id;
 	}
 
@@ -441,14 +459,17 @@ function wpfloorplans_save_gallerydata($post_id) {
 	foreach($wpfloorplans_gallery_boxes['fields'] as $field) {
 		$wpfloorplan_gallery_old = get_post_meta($post_id, $field['id'], true);
 
-		if (!empty($_POST[$field['id']])) {
-			$wpfloorplan_gallery_new = $_POST[$field['id']];
+		if (!empty($_POST[$field['id']]) && is_string($_POST[$field['id']])) {
+			$wpfloorplan_gallery_new = wp_unslash($_POST[$field['id']]);
+			if (!current_user_can('unfiltered_html')) {
+				$wpfloorplan_gallery_new = wp_kses_post($wpfloorplan_gallery_new);
+			}
 		} else {
 			$wpfloorplan_gallery_new = '';
 		}
 
 		if ($wpfloorplan_gallery_new && $wpfloorplan_gallery_new != $wpfloorplan_gallery_old) {
-			update_post_meta($post_id, $field['id'], $wpfloorplan_gallery_new);
+			update_post_meta($post_id, $field['id'], wp_slash($wpfloorplan_gallery_new));
 		} elseif ('' == $wpfloorplan_gallery_new && $wpfloorplan_gallery_old) {
 			delete_post_meta($post_id, $field['id'], $wpfloorplan_gallery_old);
 		}
@@ -462,7 +483,7 @@ function wpfloorplans_style() {
 	global $wpfloorplans_style;
 	$wpfloorplans_style = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_style', true);
 	if ($wpfloorplans_style == '') {} else {
-		echo '<span id="floorplan-style">' . $wpfloorplans_style . '</span>';
+		echo '<span id="floorplan-style">' . esc_html($wpfloorplans_style) . '</span>';
 	}
 }
 
@@ -470,7 +491,7 @@ function wpfloorplans_sqft() {
 	global $wpfloorplans_sqft;
 	$wpfloorplans_sqft = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_sqft', true);
 	if ($wpfloorplans_sqft == '') {} else {
-		echo '<span id="floorplan-square-footage">' . $wpfloorplans_sqft . '</span>';
+		echo '<span id="floorplan-square-footage">' . esc_html($wpfloorplans_sqft) . '</span>';
 	}
 }
 
@@ -478,7 +499,7 @@ function wpfloorplans_beds() {
 	global $wpfloorplans_beds;
 	$wpfloorplans_beds = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_beds', true);
 	if ($wpfloorplans_beds == '') {} else {
-		echo '<span id="floorplan-beds">' . $wpfloorplans_beds . '</span>';
+		echo '<span id="floorplan-beds">' . esc_html($wpfloorplans_beds) . '</span>';
 	}
 }
 
@@ -486,7 +507,7 @@ function wpfloorplans_baths() {
 	global $wpfloorplans_baths;
 	$wpfloorplans_baths = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_baths', true);
 	if ($wpfloorplans_baths == '') {} else {
-		echo '<span id="floorplan-baths">' . $wpfloorplans_baths . '</span>';
+		echo '<span id="floorplan-baths">' . esc_html($wpfloorplans_baths) . '</span>';
 	}
 }
 
@@ -494,7 +515,7 @@ function wpfloorplans_floors() {
 	global $wpfloorplans_floors;
 	$wpfloorplans_floors = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_floors', true);
 	if ($wpfloorplans_floors == '') {} else {
-		echo '<span id="floorplan-floors">' . $wpfloorplans_floors . '</span>';
+		echo '<span id="floorplan-floors">' . esc_html($wpfloorplans_floors) . '</span>';
 	}
 }
 
@@ -503,7 +524,7 @@ function wpfloorplans_garages() {
 	global $wpfloorplans_garages;
 	$wpfloorplans_garages = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_garages', true);
 	if ($wpfloorplans_garages == '') {} else {
-		echo '<span id="floorplan-garages">' . $wpfloorplans_garages . '</span>';
+		echo '<span id="floorplan-garages">' . esc_html($wpfloorplans_garages) . '</span>';
 	}
 }
 
@@ -511,7 +532,7 @@ function wpfloorplans_price() {
 	global $wpfloorplans_price;
 	$wpfloorplans_price = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_price', true);
 	if ($wpfloorplans_price == '') {} else {
-		echo '<span id="floorplan-price">' . $wpfloorplans_price . '</span>';
+		echo '<span id="floorplan-price">' . esc_html($wpfloorplans_price) . '</span>';
 	}
 }
 
@@ -519,7 +540,7 @@ function wpfloorplans_brochure_url() {
 	global $wpfloorplans_brochure_url;
 	$wpfloorplans_brochure_url = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_brochure', true);
 	if ($wpfloorplans_brochure_url == '') {} else {
-		echo $wpfloorplans_brochure_url;
+		echo esc_url(wpfloorplans_sanitize_url($wpfloorplans_brochure_url));
 	}
 }
 
@@ -527,7 +548,7 @@ function wpfloorplans_virtual_tour_url() {
 	global $wpfloorplans_virtual_tour_url;
 	$wpfloorplans_virtual_tour_url = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_virtual_tour', true);
 	if ($wpfloorplans_virtual_tour_url == '') {} else {
-		echo $wpfloorplans_virtual_tour_url;
+		echo esc_url(wpfloorplans_sanitize_url($wpfloorplans_virtual_tour_url));
 	}
 }
 
@@ -535,7 +556,6 @@ function wpfloorplans_floorplan_gallery() {
 	global $wpfloorplans_floorplan_gallery;
 	$wpfloorplans_floorplan_gallery = apply_filters('the_content', get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_floorplan_gallery', true));
 	if ($wpfloorplans_floorplan_gallery == '') {} else {
-		$wpfloorplans_floorplan_gallery = htmlspecialchars_decode($wpfloorplans_floorplan_gallery);
 		$wpfloorplans_floorplan_gallery = wpautop($wpfloorplans_floorplan_gallery);
 		echo $wpfloorplans_floorplan_gallery;
 	}
@@ -545,7 +565,6 @@ function wpfloorplans_photo_gallery() {
 	global $wpfloorplans_photo_gallery;
 	$wpfloorplans_photo_gallery = apply_filters('the_content', get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_photo_gallery', true));
 	if ($wpfloorplans_photo_gallery == '') {} else {
-		$wpfloorplans_photo_gallery = htmlspecialchars_decode($wpfloorplans_photo_gallery);
 		$wpfloorplans_photo_gallery = wpautop($wpfloorplans_photo_gallery);
 		echo $wpfloorplans_photo_gallery;
 	}
@@ -555,7 +574,6 @@ function wpfloorplans_listing_gallery() {
 	global $wpfloorplans_listing_gallery;
 	$wpfloorplans_listing_gallery = apply_filters('the_content', get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_listings_gallery', true));
 	if ($wpfloorplans_listing_gallery == '') {} else {
-		$wpfloorplans_listing_gallery = htmlspecialchars_decode($wpfloorplans_listing_gallery);
 		$wpfloorplans_listing_gallery = wpautop($wpfloorplans_listing_gallery);
 		echo $wpfloorplans_listing_gallery;
 	}
