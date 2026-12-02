@@ -52,10 +52,10 @@
 						echo '</ul>'; ?>
 					
 					<div class="wpfloorplans-single-buttons">
-						<?php if(get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_brochure', true) == '') {} else { ?>
+						<?php if(wpfloorplans_get_brochure_url() == '') {} else { ?>
 							<a class="wpfloorplans-btn" href="<?php wpfloorplans_brochure_url(); ?>" target="_blank">View Brochure</a>
 						<?php } ?>
-						<?php if(get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_virtual_tour', true) == '') {} else { ?>
+						<?php if(wpfloorplans_get_virtual_tour_url() == '') {} else { ?>
 							<a class="wpfloorplans-btn" href="<?php wpfloorplans_virtual_tour_url(); ?>" target="_blank">Virtual Tour</a>
 						<?php } ?>
 					</div><!--/wpfloorplans-single-buttons-->
