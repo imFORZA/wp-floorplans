@@ -328,6 +328,17 @@ $wpfloorplans_gallery_boxes = array(
 );
 add_action('admin_menu', 'wpfloorplans_add_gallery_metaboxes');
 
+// Gallery meta can also be written through core's custom field and XML-RPC
+// paths, so filter it on every write rather than only in the save handler.
+foreach ($wpfloorplans_gallery_boxes['fields'] as $wpfloorplans_gallery_field) {
+	add_filter('sanitize_post_meta_' . $wpfloorplans_gallery_field['id'], 'wpfloorplans_sanitize_gallery');
+}
+unset($wpfloorplans_gallery_field);
+
+function wpfloorplans_sanitize_gallery($gallery) {
+	return is_string($gallery) ? wp_kses_post($gallery) : '';
+}
+
 // Add Meta Boxes
 function wpfloorplans_add_metaboxes() {
 	global $wpfloorplans_meta_box;
@@ -350,7 +361,7 @@ function wpfloorplans_show_box() {
 					echo '<tr>',
 					'<th style="width: 15%"><label for="', $field['id'], '">', $field['name'], '</label></th>',
 					'<td>';
-					echo '<input type="text" name="', $field['id'], '" id="', $field['id'], '" value="', $wpfloorplans_meta ? $wpfloorplans_meta : $field['std'], '" size="20" style="width: 50%; min-width: 150px;" />', '<br />', isset($field['desc']);
+					echo '<input type="text" name="', $field['id'], '" id="', $field['id'], '" value="', esc_attr($wpfloorplans_meta ? $wpfloorplans_meta : $field['std']), '" size="20" style="width: 50%; min-width: 150px;" />', '<br />', isset($field['desc']);
 					echo '</td>', '</tr>';
 				break;
 
@@ -441,8 +452,8 @@ function wpfloorplans_save_gallerydata($post_id) {
 	foreach($wpfloorplans_gallery_boxes['fields'] as $field) {
 		$wpfloorplan_gallery_old = get_post_meta($post_id, $field['id'], true);
 
-		if (!empty($_POST[$field['id']])) {
-			$wpfloorplan_gallery_new = $_POST[$field['id']];
+		if (!empty($_POST[$field['id']]) && is_string($_POST[$field['id']])) {
+			$wpfloorplan_gallery_new = wp_slash(wpfloorplans_sanitize_gallery(wp_unslash($_POST[$field['id']])));
 		} else {
 			$wpfloorplan_gallery_new = '';
 		}
@@ -462,7 +473,7 @@ function wpfloorplans_style() {
 	global $wpfloorplans_style;
 	$wpfloorplans_style = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_style', true);
 	if ($wpfloorplans_style == '') {} else {
-		echo '<span id="floorplan-style">' . $wpfloorplans_style . '</span>';
+		echo '<span id="floorplan-style">' . esc_html($wpfloorplans_style) . '</span>';
 	}
 }
 
@@ -470,7 +481,7 @@ function wpfloorplans_sqft() {
 	global $wpfloorplans_sqft;
 	$wpfloorplans_sqft = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_sqft', true);
 	if ($wpfloorplans_sqft == '') {} else {
-		echo '<span id="floorplan-square-footage">' . $wpfloorplans_sqft . '</span>';
+		echo '<span id="floorplan-square-footage">' . esc_html($wpfloorplans_sqft) . '</span>';
 	}
 }
 
@@ -478,7 +489,7 @@ function wpfloorplans_beds() {
 	global $wpfloorplans_beds;
 	$wpfloorplans_beds = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_beds', true);
 	if ($wpfloorplans_beds == '') {} else {
-		echo '<span id="floorplan-beds">' . $wpfloorplans_beds . '</span>';
+		echo '<span id="floorplan-beds">' . esc_html($wpfloorplans_beds) . '</span>';
 	}
 }
 
@@ -486,7 +497,7 @@ function wpfloorplans_baths() {
 	global $wpfloorplans_baths;
 	$wpfloorplans_baths = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_baths', true);
 	if ($wpfloorplans_baths == '') {} else {
-		echo '<span id="floorplan-baths">' . $wpfloorplans_baths . '</span>';
+		echo '<span id="floorplan-baths">' . esc_html($wpfloorplans_baths) . '</span>';
 	}
 }
 
@@ -494,7 +505,7 @@ function wpfloorplans_floors() {
 	global $wpfloorplans_floors;
 	$wpfloorplans_floors = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_floors', true);
 	if ($wpfloorplans_floors == '') {} else {
-		echo '<span id="floorplan-floors">' . $wpfloorplans_floors . '</span>';
+		echo '<span id="floorplan-floors">' . esc_html($wpfloorplans_floors) . '</span>';
 	}
 }
 
@@ -503,7 +514,7 @@ function wpfloorplans_garages() {
 	global $wpfloorplans_garages;
 	$wpfloorplans_garages = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_garages', true);
 	if ($wpfloorplans_garages == '') {} else {
-		echo '<span id="floorplan-garages">' . $wpfloorplans_garages . '</span>';
+		echo '<span id="floorplan-garages">' . esc_html($wpfloorplans_garages) . '</span>';
 	}
 }
 
@@ -511,7 +522,7 @@ function wpfloorplans_price() {
 	global $wpfloorplans_price;
 	$wpfloorplans_price = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_price', true);
 	if ($wpfloorplans_price == '') {} else {
-		echo '<span id="floorplan-price">' . $wpfloorplans_price . '</span>';
+		echo '<span id="floorplan-price">' . esc_html($wpfloorplans_price) . '</span>';
 	}
 }
 
@@ -519,7 +530,7 @@ function wpfloorplans_brochure_url() {
 	global $wpfloorplans_brochure_url;
 	$wpfloorplans_brochure_url = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_brochure', true);
 	if ($wpfloorplans_brochure_url == '') {} else {
-		echo $wpfloorplans_brochure_url;
+		echo esc_url($wpfloorplans_brochure_url);
 	}
 }
 
@@ -527,38 +538,38 @@ function wpfloorplans_virtual_tour_url() {
 	global $wpfloorplans_virtual_tour_url;
 	$wpfloorplans_virtual_tour_url = get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_virtual_tour', true);
 	if ($wpfloorplans_virtual_tour_url == '') {} else {
-		echo $wpfloorplans_virtual_tour_url;
+		echo esc_url($wpfloorplans_virtual_tour_url);
 	}
+}
+
+// Gallery meta stored before sanitizing on write may still hold raw markup, so
+// filter it again here. Entities must stay encoded after filtering: decoding
+// them would turn filtered text back into live tags.
+function wpfloorplans_gallery_html($meta_key) {
+	$gallery = wpfloorplans_sanitize_gallery(get_post_meta(get_the_ID(), $meta_key, true));
+	$gallery = apply_filters('the_content', $gallery);
+	if ($gallery == '') {
+		return '';
+	}
+	return wpautop($gallery);
 }
 
 function wpfloorplans_floorplan_gallery() {
 	global $wpfloorplans_floorplan_gallery;
-	$wpfloorplans_floorplan_gallery = apply_filters('the_content', get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_floorplan_gallery', true));
-	if ($wpfloorplans_floorplan_gallery == '') {} else {
-		$wpfloorplans_floorplan_gallery = htmlspecialchars_decode($wpfloorplans_floorplan_gallery);
-		$wpfloorplans_floorplan_gallery = wpautop($wpfloorplans_floorplan_gallery);
-		echo $wpfloorplans_floorplan_gallery;
-	}
+	$wpfloorplans_floorplan_gallery = wpfloorplans_gallery_html('wpfloorplans_floorplan_floorplan_gallery');
+	echo $wpfloorplans_floorplan_gallery;
 }
 
 function wpfloorplans_photo_gallery() {
 	global $wpfloorplans_photo_gallery;
-	$wpfloorplans_photo_gallery = apply_filters('the_content', get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_photo_gallery', true));
-	if ($wpfloorplans_photo_gallery == '') {} else {
-		$wpfloorplans_photo_gallery = htmlspecialchars_decode($wpfloorplans_photo_gallery);
-		$wpfloorplans_photo_gallery = wpautop($wpfloorplans_photo_gallery);
-		echo $wpfloorplans_photo_gallery;
-	}
+	$wpfloorplans_photo_gallery = wpfloorplans_gallery_html('wpfloorplans_floorplan_photo_gallery');
+	echo $wpfloorplans_photo_gallery;
 }
 
 function wpfloorplans_listing_gallery() {
 	global $wpfloorplans_listing_gallery;
-	$wpfloorplans_listing_gallery = apply_filters('the_content', get_post_meta(get_the_ID(), 'wpfloorplans_floorplan_listings_gallery', true));
-	if ($wpfloorplans_listing_gallery == '') {} else {
-		$wpfloorplans_listing_gallery = htmlspecialchars_decode($wpfloorplans_listing_gallery);
-		$wpfloorplans_listing_gallery = wpautop($wpfloorplans_listing_gallery);
-		echo $wpfloorplans_listing_gallery;
-	}
+	$wpfloorplans_listing_gallery = wpfloorplans_gallery_html('wpfloorplans_floorplan_listings_gallery');
+	echo $wpfloorplans_listing_gallery;
 }
 
 ############################################################
